@@ -15,13 +15,26 @@ class ShowDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final episodesAsync = ref.watch(showEpisodesProvider(show.tvMazeId));
-    final watchedAsync = ref.watch(watchedEpisodesProvider(show.id!));
+    // `show` (paramètre du widget) est un instantané pris au moment du tap
+    // sur la carte dans HomeScreen. Sans relire trackedShowsProvider ici,
+    // les changements de statut/note appliqués sur CET écran (via
+    // _StatusSelector / _RatingSelector) ne se reflèteraient jamais
+    // visuellement : la liste globale serait à jour en base, mais ce
+    // widget continuerait d'afficher l'ancien statut figé. On retrouve
+    // donc la version courante par id, avec repli sur le paramètre initial
+    // si la liste n'est pas encore chargée (cas du tout premier rendu).
+    final showsAsync = ref.watch(trackedShowsProvider);
+    final currentShow = showsAsync.valueOrNull
+            ?.firstWhere((s) => s.id == show.id, orElse: () => show) ??
+        show;
+
+    final episodesAsync = ref.watch(showEpisodesProvider(currentShow.tvMazeId));
+    final watchedAsync = ref.watch(watchedEpisodesProvider(currentShow.id!));
     final calculator = ref.watch(progressCalculatorProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(show.name),
+        title: Text(currentShow.name),
         actions: [
           IconButton(
             icon: const Icon(Icons.delete_outline),
@@ -43,7 +56,7 @@ class ShowDetailScreen extends ConsumerWidget {
                     style: TextStyle(color: CinemaTheme.cream)),
                 const SizedBox(height: 16),
                 OutlinedButton(
-                  onPressed: () => ref.invalidate(showEpisodesProvider(show.tvMazeId)),
+                  onPressed: () => ref.invalidate(showEpisodesProvider(currentShow.tvMazeId)),
                   child: const Text('Réessayer'),
                 ),
               ],
@@ -68,11 +81,11 @@ class ShowDetailScreen extends ConsumerWidget {
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  _ProgressHeader(progress: progress, show: show),
+                  _ProgressHeader(progress: progress, show: currentShow),
                   const SizedBox(height: 16),
-                  _StatusSelector(show: show),
+                  _StatusSelector(show: currentShow),
                   const SizedBox(height: 16),
-                  _RatingSelector(show: show),
+                  _RatingSelector(show: currentShow),
                   const SizedBox(height: 24),
                   for (final season in seasonNumbers) ...[
                     Text(
@@ -89,7 +102,7 @@ class ShowDetailScreen extends ConsumerWidget {
                       _EpisodeRow(
                         episode: episode,
                         isWatched: watchedIds.contains(episode.tvMazeId),
-                        trackedShowId: show.id!,
+                        trackedShowId: currentShow.id!,
                       ),
                     const SizedBox(height: 16),
                   ],
