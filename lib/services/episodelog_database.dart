@@ -1,5 +1,8 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/tracked_show.dart';
 import '../models/watched_episode.dart';
 
@@ -9,13 +12,23 @@ import '../models/watched_episode.dart';
 /// - tracked_shows : les séries que l'utilisateur suit
 /// - watched_episodes : l'historique des épisodes vus, en relation 1-N
 ///
-/// Remarque : ce service cible nativement Android/iOS/desktop, où sqflite
-/// fonctionne sans configuration additionnelle. Le support web de sqflite
-/// nécessite un package séparé et une étape de setup manuelle fragile
-/// (voir notes du projet précédent) ; ce choix est documenté ici pour
-/// l'oral plutôt que masqué.
+/// Le package sqflite "pur" ne fonctionne nativement que sur Android/iOS
+/// (et macOS) — Linux et Windows nécessitent sqflite_common_ffi, qui
+/// fournit l'implémentation SQLite via FFI. C'est pourquoi _ensureFfiInit
+/// bascule la databaseFactory globale UNIQUEMENT sur ces deux plateformes,
+/// avant tout appel à openDatabase.
 class EpisodeLogDatabase {
   static Database? _db;
+  static bool _ffiInitialized = false;
+
+  void _ensureFfiInit() {
+    if (_ffiInitialized || kIsWeb) return;
+    if (Platform.isLinux || Platform.isWindows) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+    _ffiInitialized = true;
+  }
 
   Future<Database> get database async {
     _db ??= await _initDatabase();
@@ -23,6 +36,8 @@ class EpisodeLogDatabase {
   }
 
   Future<Database> _initDatabase() async {
+    _ensureFfiInit();
+
     final dbPath = await getDatabasesPath();
     final path = p.join(dbPath, 'episodelog.db');
 

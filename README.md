@@ -57,9 +57,12 @@ lib/
 
 ## Limites connues
 
-- SQLite (`sqflite`) cible nativement Android/iOS/desktop. Le support web nécessite un
-  package séparé (`sqflite_common_ffi_web`) avec une étape de setup manuelle ; ce choix
-  n'a volontairement pas été intégré ici pour rester sur une base stable — voir le
-  rapport de projet pour le détail de cet arbitrage.
+- **Persistance multi-plateforme** : `sqflite` seul ne fonctionne nativement que sur
+  Android/iOS/macOS. Le support Linux/Windows passe par `sqflite_common_ffi`, initialisé
+  conditionnellement dans `EpisodeLogDatabase._ensureFfiInit()` selon `Platform.isLinux` /
+  `Platform.isWindows`. C'est pourquoi la démo doit tourner sur un appareil natif
+  (Android, Linux desktop, Windows) — **pas sur Chrome**, où sqflite ne fonctionne pas du
+  tout sans un package web séparé et une étape de setup manuelle qui s'est révélée
+  fragile lors des tests (voir le projet précédent, Mon Jardin).
 - Le résumé des séries (HTML simplifié de TVMaze) est nettoyé par une regex basique,
   suffisante pour l'affichage mais pas pour du HTML complexe.
