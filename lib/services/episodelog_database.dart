@@ -1,0 +1,149 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+import '../models/tracked_show.dart';
+import '../models/watched_episode.dart';
+
+/// Couche d'accès à la base SQLite locale, séparée des providers Riverpod
+/// (même principe architectural que le projet Mon Jardin). Deux tables
+/// liées par une clé étrangère :
+/// - tracked_shows : les séries que l'utilisateur suit
+/// - watched_episodes : l'historique des épisodes vus, en relation 1-N
+///
+/// Remarque : ce service cible nativement Android/iOS/desktop, où sqflite
+/// fonctionne sans configuration additionnelle. Le support web de sqflite
+/// nécessite un package séparé et une étape de setup manuelle fragile
+/// (voir notes du projet précédent) ; ce choix est documenté ici pour
+/// l'oral plutôt que masqué.
+class EpisodeLogDatabase {
+  static Database? _db;
+
+  Future<Database> get database async {
+    _db ??= await _initDatabase();
+    return _db!;
+  }
+
+  Future<Database> _initDatabase() async {
+    final dbPath = await getDatabasesPath();
+    final path = p.join(dbPath, 'episodelog.db');
+
+    return openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE tracked_shows (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tvMazeId INTEGER NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            posterUrl TEXT,
+            status TEXT NOT NULL,
+            watchStatus TEXT NOT NULL,
+            addedAt TEXT NOT NULL,
+            personalRating INTEGER
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE watched_episodes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trackedShowId INTEGER NOT NULL,
+            episodeTvMazeId INTEGER NOT NULL,
+            season INTEGER NOT NULL,
+            number INTEGER NOT NULL,
+            watchedAt TEXT NOT NULL,
+            FOREIGN KEY (trackedShowId) REFERENCES tracked_shows (id) ON DELETE CASCADE,
+            UNIQUE(trackedShowId, episodeTvMazeId)
+          )
+        ''');
+      },
+    );
+  }
+
+  Future<List<TrackedShow>> getAllTrackedShows() async {
+    final db = await database;
+    final rows = await db.query('tracked_shows', orderBy: 'addedAt DESC');
+    return rows.map(TrackedShow.fromMap).toList();
+  }
+
+  Future<TrackedShow?> getTrackedShowByTvMazeId(int tvMazeId) async {
+    final db = await database;
+    final rows = await db.query(
+      'tracked_shows',
+      where: 'tvMazeId = ?',
+      whereArgs: [tvMazeId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return TrackedShow.fromMap(rows.first);
+  }
+
+  Future<TrackedShow> insertTrackedShow(TrackedShow show) async {
+    final db = await database;
+    final id = await db.insert('tracked_shows', show.toMap()..remove('id'));
+    return show.copyWith(id: id);
+  }
+
+  Future<void> updateWatchStatus(int id, WatchStatus status) async {
+    final db = await database;
+    await db.update(
+      'tracked_shows',
+      {'watchStatus': status.name},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> updatePersonalRating(int id, int rating) async {
+    final db = await database;
+    await db.update(
+      'tracked_shows',
+      {'personalRating': rating},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteTrackedShow(int id) async {
+    final db = await database;
+    await db.delete('tracked_shows', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Marque un épisode comme vu. Idempotent grâce à la contrainte UNIQUE
+  /// (trackedShowId, episodeTvMazeId) : un INSERT OR IGNORE évite une
+  /// exception si l'utilisateur retape sur "vu" deux fois par erreur.
+  Future<void> markEpisodeWatched(WatchedEpisode episode) async {
+    final db = await database;
+    await db.insert(
+      'watched_episodes',
+      episode.toMap()..remove('id'),
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  Future<void> unmarkEpisodeWatched(int trackedShowId, int episodeTvMazeId) async {
+    final db = await database;
+    await db.delete(
+      'watched_episodes',
+      where: 'trackedShowId = ? AND episodeTvMazeId = ?',
+      whereArgs: [trackedShowId, episodeTvMazeId],
+    );
+  }
+
+  Future<List<WatchedEpisode>> getWatchedEpisodes(int trackedShowId) async {
+    final db = await database;
+    final rows = await db.query(
+      'watched_episodes',
+      where: 'trackedShowId = ?',
+      whereArgs: [trackedShowId],
+      orderBy: 'season ASC, number ASC',
+    );
+    return rows.map(WatchedEpisode.fromMap).toList();
+  }
+
+  /// Nombre total d'épisodes vus, toutes séries confondues — utilisé par
+  /// l'écran de statistiques.
+  Future<int> getTotalWatchedEpisodesCount() async {
+    final db = await database;
+    final result = await db.rawQuery('SELECT COUNT(*) as count FROM watched_episodes');
+    return (result.first['count'] as int?) ?? 0;
+  }
+}
