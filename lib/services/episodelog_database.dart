@@ -43,7 +43,7 @@ class EpisodeLogDatabase {
 
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE tracked_shows (
@@ -54,7 +54,8 @@ class EpisodeLogDatabase {
             status TEXT NOT NULL,
             watchStatus TEXT NOT NULL,
             addedAt TEXT NOT NULL,
-            personalRating INTEGER
+            personalRating INTEGER,
+            category TEXT NOT NULL DEFAULT 'other'
           )
         ''');
         await db.execute('''
@@ -69,6 +70,20 @@ class EpisodeLogDatabase {
             UNIQUE(trackedShowId, episodeTvMazeId)
           )
         ''');
+      },
+      // Migration v1 -> v2 : ajout de la colonne "category" sur les bases
+      // créées avant l'introduction des catégories. SQLite ne permet pas
+      // d'ajouter une colonne NOT NULL sans valeur par défaut sur une
+      // table déjà peuplée — DEFAULT 'other' couvre ce cas pour les
+      // séries existantes, qui afficheront "Autre" jusqu'à ce que
+      // l'utilisateur les retire et les rajoute (la catégorie n'est
+      // calculée qu'au moment de l'ajout, voir TrackedShowsNotifier).
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            "ALTER TABLE tracked_shows ADD COLUMN category TEXT NOT NULL DEFAULT 'other'",
+          );
+        }
       },
     );
   }

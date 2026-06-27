@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/tracked_shows_provider.dart';
 import '../../models/tracked_show.dart';
+import '../../utils/show_category.dart';
 import '../../widgets/show_poster_card.dart';
 import '../../widgets/onboarding_illustrations.dart';
 import '../../utils/cinema_theme.dart';
@@ -19,7 +20,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  WatchStatus? _filter;
+  WatchStatus? _statusFilter;
+  ShowCategory? _categoryFilter;
   String? _userName;
 
   @override
@@ -81,8 +83,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
         data: (shows) {
-          final filtered =
-              _filter == null ? shows : shows.where((s) => s.watchStatus == _filter).toList();
+          // Les deux filtres se combinent (ET logique) : une catégorie ET
+          // un statut peuvent être actifs simultanément.
+          final filtered = shows.where((s) {
+            final matchesStatus = _statusFilter == null || s.watchStatus == _statusFilter;
+            final matchesCategory =
+                _categoryFilter == null || s.category == _categoryFilter;
+            return matchesStatus && matchesCategory;
+          }).toList();
 
           if (shows.isEmpty) {
             return const _EmptyState();
@@ -90,15 +98,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           return Column(
             children: [
-              _FilterBar(
-                current: _filter,
-                onChanged: (status) => setState(() => _filter = status),
+              const SizedBox(height: 8),
+              _StatusFilterBar(
+                current: _statusFilter,
+                onChanged: (status) => setState(() => _statusFilter = status),
+              ),
+              const SizedBox(height: 6),
+              _CategoryFilterBar(
+                current: _categoryFilter,
+                availableCategories: shows.map((s) => s.category).toSet(),
+                onChanged: (category) => setState(() => _categoryFilter = category),
               ),
               Expanded(
                 child: filtered.isEmpty
                     ? Center(
                         child: Text(
-                          'Aucune série dans cette catégorie.',
+                          'Aucune série ne correspond à ces filtres.',
                           style: TextStyle(color: CinemaTheme.cream.withOpacity(0.55)),
                         ),
                       )
@@ -145,15 +160,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-class _FilterBar extends StatelessWidget {
+class _StatusFilterBar extends StatelessWidget {
   final WatchStatus? current;
   final ValueChanged<WatchStatus?> onChanged;
-  const _FilterBar({required this.current, required this.onChanged});
+  const _StatusFilterBar({required this.current, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 44,
+      height: 40,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -178,6 +193,59 @@ class _FilterBar extends StatelessWidget {
         labelStyle: TextStyle(
           color: isSelected ? CinemaTheme.backdrop : CinemaTheme.cream,
           fontWeight: FontWeight.w600,
+          fontSize: 13,
+        ),
+      ),
+    );
+  }
+}
+
+/// Barre de filtre par catégorie, sous celle du statut. N'affiche que les
+/// catégories réellement présentes dans la liste de l'utilisateur (pas les
+/// 8 catégories possibles à vide), pour rester pertinente même avec peu
+/// de séries suivies.
+class _CategoryFilterBar extends StatelessWidget {
+  final ShowCategory? current;
+  final Set<ShowCategory> availableCategories;
+  final ValueChanged<ShowCategory?> onChanged;
+  const _CategoryFilterBar({
+    required this.current,
+    required this.availableCategories,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = availableCategories.toList()
+      ..sort((a, b) => a.label.compareTo(b.label));
+
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          _chip(context, null, 'Tous les genres'),
+          ...sorted.map((c) => _chip(context, c, c.label)),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(BuildContext context, ShowCategory? category, String label) {
+    final isSelected = current == category;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (_) => onChanged(category),
+        selectedColor: CinemaTheme.burgundyLight,
+        backgroundColor: CinemaTheme.backdropLight,
+        labelStyle: TextStyle(
+          color: isSelected ? CinemaTheme.cream : CinemaTheme.cream.withOpacity(0.7),
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/tracked_show.dart';
 import '../utils/cinema_theme.dart';
+import '../utils/show_category.dart';
 
 /// Carte affiche-style pour une série suivie. Utilise Expanded (pas
 /// AspectRatio fixe) pour la zone image, afin d'éviter le RenderFlex
@@ -39,9 +40,36 @@ class ShowPosterCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-                    child: _Poster(url: show.posterUrl),
+                  child: Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                        child: _Poster(url: show.posterUrl),
+                      ),
+                      // Badge catégorie en superposition (coin haut-gauche)
+                      // plutôt qu'empilé sous le titre : ne consomme aucune
+                      // hauteur supplémentaire, donc zéro risque de
+                      // RenderFlex overflow quel que soit le titre.
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: CinemaTheme.backdrop.withOpacity(0.78),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            show.category.label,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: CinemaTheme.gold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Padding(

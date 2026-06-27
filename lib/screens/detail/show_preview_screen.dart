@@ -4,6 +4,7 @@ import '../../models/tv_show.dart';
 import '../../models/tracked_show.dart';
 import '../../providers/tracked_shows_provider.dart';
 import '../../utils/cinema_theme.dart';
+import '../../utils/show_category.dart';
 import '../home/home_screen.dart';
 
 class ShowPreviewScreen extends ConsumerStatefulWidget {
@@ -28,6 +29,7 @@ class _ShowPreviewScreenState extends ConsumerState<ShowPreviewScreen> {
       status: show.status,
       watchStatus: WatchStatus.planning,
       addedAt: DateTime.now(),
+      category: ShowCategoryMapper().map(show.genres),
     );
 
     await ref.read(trackedShowsProvider.notifier).addShow(tracked);

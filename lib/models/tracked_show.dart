@@ -1,3 +1,5 @@
+import 'show_category.dart';
+
 /// Une série que l'utilisateur a ajoutée à sa liste de suivi. Duplique
 /// volontairement les champs essentiels du [TvShow] générique (même
 /// principe que GardenPlant dans Mon Jardin) : si l'API change ou devient
@@ -11,6 +13,7 @@ class TrackedShow {
   final WatchStatus watchStatus;
   final DateTime addedAt;
   final int? personalRating; // note personnelle sur 5, optionnelle
+  final ShowCategory category;
 
   const TrackedShow({
     this.id,
@@ -21,6 +24,7 @@ class TrackedShow {
     required this.watchStatus,
     required this.addedAt,
     this.personalRating,
+    this.category = ShowCategory.other,
   });
 
   TrackedShow copyWith({
@@ -37,6 +41,7 @@ class TrackedShow {
       watchStatus: watchStatus ?? this.watchStatus,
       addedAt: addedAt,
       personalRating: personalRating ?? this.personalRating,
+      category: category,
     );
   }
 
@@ -50,6 +55,7 @@ class TrackedShow {
       'watchStatus': watchStatus.name,
       'addedAt': addedAt.toIso8601String(),
       'personalRating': personalRating,
+      'category': category.name,
     };
   }
 
@@ -66,6 +72,10 @@ class TrackedShow {
       ),
       addedAt: DateTime.parse(map['addedAt'] as String),
       personalRating: map['personalRating'] as int?,
+      category: ShowCategory.values.firstWhere(
+        (c) => c.name == map['category'],
+        orElse: () => ShowCategory.other,
+      ),
     );
   }
 }
