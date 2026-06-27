@@ -10,6 +10,7 @@ import '../../utils/cinema_theme.dart';
 import '../search/search_screen.dart';
 import '../detail/show_detail_screen.dart';
 import '../stats/stats_screen.dart';
+import '../recommendations/recommendations_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -45,6 +46,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ? 'Salut $_userName 👋'
             : 'EpisodeLog'),
         actions: [
+          IconButton(
+            tooltip: 'Suggestions pour toi',
+            icon: const Icon(Icons.auto_awesome_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RecommendationsScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'Statistiques',
             icon: const Icon(Icons.bar_chart_outlined),
