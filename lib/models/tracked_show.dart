@@ -1,4 +1,4 @@
-import 'show_category.dart';
+import '../utils/show_category.dart';
 
 /// Une série que l'utilisateur a ajoutée à sa liste de suivi. Duplique
 /// volontairement les champs essentiels du [TvShow] générique (même
