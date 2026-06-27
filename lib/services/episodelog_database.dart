@@ -43,7 +43,7 @@ class EpisodeLogDatabase {
 
     return openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE tracked_shows (
@@ -55,7 +55,8 @@ class EpisodeLogDatabase {
             watchStatus TEXT NOT NULL,
             addedAt TEXT NOT NULL,
             personalRating INTEGER,
-            category TEXT NOT NULL DEFAULT 'other'
+            category TEXT NOT NULL DEFAULT 'other',
+            comment TEXT
           )
         ''');
         await db.execute('''
@@ -71,18 +72,18 @@ class EpisodeLogDatabase {
           )
         ''');
       },
-      // Migration v1 -> v2 : ajout de la colonne "category" sur les bases
-      // créées avant l'introduction des catégories. SQLite ne permet pas
-      // d'ajouter une colonne NOT NULL sans valeur par défaut sur une
-      // table déjà peuplée — DEFAULT 'other' couvre ce cas pour les
-      // séries existantes, qui afficheront "Autre" jusqu'à ce que
-      // l'utilisateur les retire et les rajoute (la catégorie n'est
-      // calculée qu'au moment de l'ajout, voir TrackedShowsNotifier).
+      // Migrations successives : v1->v2 a ajouté "category", v2->v3 ajoute
+      // "comment". Chaque palier ne s'applique que si la base vient d'une
+      // version antérieure, pour rester idempotent sur des installations
+      // à différents stades.
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute(
             "ALTER TABLE tracked_shows ADD COLUMN category TEXT NOT NULL DEFAULT 'other'",
           );
+        }
+        if (oldVersion < 3) {
+          await db.execute('ALTER TABLE tracked_shows ADD COLUMN comment TEXT');
         }
       },
     );
@@ -127,6 +128,16 @@ class EpisodeLogDatabase {
     await db.update(
       'tracked_shows',
       {'personalRating': rating},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> updateComment(int id, String comment) async {
+    final db = await database;
+    await db.update(
+      'tracked_shows',
+      {'comment': comment},
       where: 'id = ?',
       whereArgs: [id],
     );

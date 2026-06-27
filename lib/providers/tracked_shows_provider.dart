@@ -45,6 +45,17 @@ class TrackedShowsNotifier extends AsyncNotifier<List<TrackedShow>> {
     ]);
   }
 
+  Future<void> updateComment(int id, String comment) async {
+    final db = ref.read(episodeLogDatabaseProvider);
+    await db.updateComment(id, comment);
+
+    final current = state.valueOrNull ?? [];
+    state = AsyncValue.data([
+      for (final show in current)
+        if (show.id == id) show.copyWith(comment: comment) else show,
+    ]);
+  }
+
   Future<void> removeShow(int id) async {
     final db = ref.read(episodeLogDatabaseProvider);
     await db.deleteTrackedShow(id);

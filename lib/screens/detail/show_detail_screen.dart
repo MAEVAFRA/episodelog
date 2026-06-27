@@ -86,6 +86,8 @@ class ShowDetailScreen extends ConsumerWidget {
                   _StatusSelector(show: currentShow),
                   const SizedBox(height: 16),
                   _RatingSelector(show: currentShow),
+                  const SizedBox(height: 16),
+                  _CommentField(show: currentShow),
                   const SizedBox(height: 24),
                   for (final season in seasonNumbers) ...[
                     Text(
@@ -250,6 +252,77 @@ class _RatingSelector extends ConsumerWidget {
                 ref.read(trackedShowsProvider.notifier).updateRating(show.id!, starValue),
           );
         }),
+      ],
+    );
+  }
+}
+
+/// Champ de saisie pour un avis personnel libre sur la série. La
+/// sauvegarde se déclenche au blur (perte de focus) ou via le bouton
+/// "Enregistrer", jamais à chaque frappe — évite d'écrire en base à
+/// chaque caractère tapé, ce qui serait à la fois inutile et coûteux.
+class _CommentField extends ConsumerStatefulWidget {
+  final TrackedShow show;
+  const _CommentField({required this.show});
+
+  @override
+  ConsumerState<_CommentField> createState() => _CommentFieldState();
+}
+
+class _CommentFieldState extends ConsumerState<_CommentField> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.show.comment ?? '');
+    _focusNode = FocusNode();
+    _focusNode.addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() {
+    if (!_focusNode.hasFocus) _save();
+  }
+
+  void _save() {
+    if (widget.show.id == null) return;
+    ref.read(trackedShowsProvider.notifier).updateComment(widget.show.id!, _controller.text);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChange);
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Mon avis', style: TextStyle(color: CinemaTheme.cream.withOpacity(0.7))),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _controller,
+          focusNode: _focusNode,
+          maxLines: 3,
+          style: const TextStyle(color: CinemaTheme.cream, fontSize: 13),
+          decoration: InputDecoration(
+            hintText: 'Qu\'as-tu pensé de cette série ?',
+            hintStyle: TextStyle(color: CinemaTheme.cream.withOpacity(0.35)),
+            filled: true,
+            fillColor: CinemaTheme.card,
+            contentPadding: const EdgeInsets.all(12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide.none,
+            ),
+          ),
+          onSubmitted: (_) => _save(),
+        ),
       ],
     );
   }

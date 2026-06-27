@@ -14,6 +14,7 @@ class TrackedShow {
   final DateTime addedAt;
   final int? personalRating; // note personnelle sur 5, optionnelle
   final ShowCategory category;
+  final String? comment; // avis personnel libre, optionnel
 
   const TrackedShow({
     this.id,
@@ -25,12 +26,14 @@ class TrackedShow {
     required this.addedAt,
     this.personalRating,
     this.category = ShowCategory.other,
+    this.comment,
   });
 
   TrackedShow copyWith({
     int? id,
     WatchStatus? watchStatus,
     int? personalRating,
+    String? comment,
   }) {
     return TrackedShow(
       id: id ?? this.id,
@@ -42,6 +45,7 @@ class TrackedShow {
       addedAt: addedAt,
       personalRating: personalRating ?? this.personalRating,
       category: category,
+      comment: comment ?? this.comment,
     );
   }
 
@@ -56,6 +60,7 @@ class TrackedShow {
       'addedAt': addedAt.toIso8601String(),
       'personalRating': personalRating,
       'category': category.name,
+      'comment': comment,
     };
   }
 
@@ -76,6 +81,7 @@ class TrackedShow {
         (c) => c.name == map['category'],
         orElse: () => ShowCategory.other,
       ),
+      comment: map['comment'] as String?,
     );
   }
 }
